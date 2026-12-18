@@ -1,27 +1,55 @@
 #!/usr/bin/env python3
 """Swap Resizer — GUI para visualizar y redimensionar el swapfile de Linux."""
 
+import ctypes
 import math
 import os
 import subprocess
 import sys
 
-from PyQt6.QtCore import QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
-from PyQt6.QtWidgets import (
-    QAbstractSpinBox,
-    QApplication,
-    QGroupBox,
-    QHBoxLayout,
-    QLabel,
-    QMessageBox,
-    QProgressBar,
-    QPushButton,
-    QSlider,
-    QSpinBox,
-    QVBoxLayout,
-    QWidget,
-)
+try:
+    from PyQt6.QtCore import QRectF, Qt, QTimer, pyqtSignal
+    from PyQt6.QtGui import QColor, QFont, QPainter, QPen
+    from PyQt6.QtWidgets import (
+        QAbstractSpinBox,
+        QApplication,
+        QGroupBox,
+        QHBoxLayout,
+        QLabel,
+        QMessageBox,
+        QProgressBar,
+        QPushButton,
+        QSlider,
+        QSpinBox,
+        QVBoxLayout,
+        QWidget,
+    )
+except ImportError:
+    sys.exit(
+        "No se encontró PyQt6.\n"
+        "Ejecuta ./run.sh (crea el entorno solo), o instala con:\n"
+        "  pip install -r requirements.txt"
+    )
+
+SWAPFILE = "/swapfile"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+APPLY_SCRIPT = os.path.join(SCRIPT_DIR, "apply_swap.sh")
+
+
+def ensure_xcb_cursor():
+    """Qt >= 6.5 aborta (core dump) si falta libxcb-cursor en X11 y no se
+    puede capturar con try/except: hay que comprobarlo antes de crear
+    la QApplication."""
+    if os.environ.get("XDG_SESSION_TYPE") != "x11":
+        return
+    try:
+        ctypes.CDLL("libxcb-cursor.so.0")
+    except OSError:
+        sys.exit(
+            "Falta libxcb-cursor0 (Qt >= 6.5 la exige en X11).\n"
+            "Instálala con:  sudo apt install libxcb-cursor0\n"
+            "o ejecuta ./run.sh, que la resuelve sin sudo."
+        )
 
 SWAPFILE = "/swapfile"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -535,6 +563,7 @@ class SwapResizerWindow(QWidget):
 
 
 def main():
+    ensure_xcb_cursor()
     app = QApplication(sys.argv)
     window = SwapResizerWindow()
     window.show()
