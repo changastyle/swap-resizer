@@ -28,7 +28,10 @@ jobs:
   #  LINUX: corre el mismo GENERAR-APPIMAGE.sh que el build local
   # ---------------------------------------------------------------------------
   build-linux:
-    runs-on: ubuntu-latest
+    # Fijado a 24.04 (glibc 2.39): glibc solo es compatible hacia adelante.
+    # ubuntu-latest acabará siendo una LTS con glibc más nueva y el AppImage
+    # dejaría de arrancar en distros viejas (error "GLIBC_X.XX not found").
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4

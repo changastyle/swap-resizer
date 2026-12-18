@@ -34,6 +34,16 @@ Sistema de GNOME.
 
 ## Instalación
 
+La forma más fácil es el lanzador, que prepara todo solo (venv,
+dependencias y `libxcb-cursor0` sin sudo si falta):
+
+```bash
+cd swap-resizer
+./run.sh
+```
+
+O a mano:
+
 ```bash
 cd swap-resizer
 python3 -m venv .venv

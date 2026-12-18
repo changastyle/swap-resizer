@@ -27,11 +27,36 @@ echo "==> PyInstaller (onefile, ventana)"
     --add-data "apply_swap.sh:." \
     swap_resizer.py
 
+# Compatibilidad glibc: los binarios solo corren en glibc >= la del build.
+# Si el binario pide una glibc más nueva que el objetivo, el AppImage
+# fallará en distros viejas -> hay que compilar en una distro más vieja
+# (en CI: ubuntu-24.04, NUNCA ubuntu-latest).
+MAX_GLIBC="2.39"
+REQ=$(objdump -T dist/SwapResizer \
+    | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -uV | tail -1 | sed 's/GLIBC_//')
+if [ -n "$REQ" ] && \
+   [ "$(printf '%s\n%s\n' "$MAX_GLIBC" "$REQ" | sort -V | tail -1)" != "$MAX_GLIBC" ]; then
+    echo "ERROR: el binario requiere GLIBC_$REQ > GLIBC_$MAX_GLIBC." >&2
+    echo "Compila en una distro más vieja (ubuntu-24.04 en CI)." >&2
+    exit 1
+fi
+echo "    GLIBC máxima requerida: ${REQ:-ninguna} (objetivo <= $MAX_GLIBC)"
+
 echo "==> AppDir"
 APPDIR="OUT/AppDir"
 rm -rf OUT
-mkdir -p "$APPDIR/usr/bin"
+mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib"
 cp dist/SwapResizer "$APPDIR/usr/bin/"
+
+# Qt >= 6.5 exige libxcb-cursor en X11: la empaquetamos para que el
+# AppImage no dependa de que el host la tenga instalada.
+CURSOR_LIB="$(ldconfig -p | awk '/libxcb-cursor\.so\.0/{print $NF; exit}')"
+if [ -z "$CURSOR_LIB" ]; then
+    echo "ERROR: falta libxcb-cursor0 para compilar" >&2
+    echo "       (sudo apt install libxcb-cursor0)" >&2
+    exit 1
+fi
+cp -L "$CURSOR_LIB" "$APPDIR/usr/lib/libxcb-cursor.so.0"
 
 cat > "$APPDIR/swap-resizer.desktop" <<'EOF'
 [Desktop Entry]
@@ -49,6 +74,7 @@ cp readme/readme.png "$APPDIR/swap-resizer.png"
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$HERE/usr/bin/SwapResizer" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"
