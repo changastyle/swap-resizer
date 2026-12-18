@@ -26,3 +26,6 @@ build/
 
 # Environment variables
 .env
+
+# AppImage build output (solo se genera en CI)
+OUT/
